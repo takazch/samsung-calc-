@@ -3,18 +3,20 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>Калькулятор</title>
+<title>Calculator</title>
 <style>
   :root {
     --bg: #000000;
+    --surface: #0c0d0f;
     --btn-bg: #141517;
     --btn-active: #232529;
     --accent: #2f8f6b;
     --accent-active: #257557;
     --danger: #d96b6b;
     --text: #f3f4f6;
-    --muted: #9ca3af;
+    --muted: #8e95a0;
     --cursor: #38b287;
+    --line: #1c1e22;
   }
 
   * {
@@ -42,14 +44,16 @@
     margin: 0 auto;
     background: var(--bg);
     position: relative;
+    overflow: hidden;
   }
 
-  /* Top icons matching Samsung One UI */
+  /* Top bar */
   .topbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 16px 20px 8px;
+    z-index: 5;
   }
 
   .top-right {
@@ -69,10 +73,15 @@
     place-items: center;
     cursor: pointer;
     border-radius: 50%;
+    transition: background 0.15s ease, color 0.15s ease;
   }
 
   .top-btn:active {
     background: #141517;
+  }
+
+  .top-btn.active {
+    color: var(--cursor);
   }
 
   .top-btn svg {
@@ -91,9 +100,10 @@
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    padding: 12px 24px 18px;
+    padding: 12px 24px 16px;
     gap: 8px;
-    min-height: 160px;
+    min-height: 150px;
+    position: relative;
   }
 
   .expression-row {
@@ -115,6 +125,12 @@
     font-weight: 300;
     color: var(--text);
     letter-spacing: 0.4px;
+    transition: color 0.15s ease;
+  }
+
+  .expression.goida-text {
+    color: var(--cursor);
+    font-weight: 600;
   }
 
   .caret {
@@ -146,36 +162,124 @@
     font-weight: 600;
   }
 
-  .preview-line.error {
-    color: var(--danger);
-    font-size: 18px;
+  /* Sliding History Overlay above keypad */
+  .history-panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 56px;
+    bottom: 0;
+    background: rgba(8, 9, 11, 0.96);
+    backdrop-filter: blur(8px);
+    z-index: 8;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 12px 20px 18px;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-18px);
+    transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  /* Optional scientific row */
+  .history-panel.open {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
+
+  .history-scroll {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 14px;
+    padding-bottom: 14px;
+  }
+
+  .history-empty {
+    margin: auto;
+    color: var(--muted);
+    font-size: 15px;
+  }
+
+  .history-entry {
+    text-align: right;
+    cursor: pointer;
+    padding: 6px 4px;
+    border-radius: 12px;
+    transition: background 0.12s ease;
+  }
+
+  .history-entry:active {
+    background: #15171b;
+  }
+
+  .history-entry-expr {
+    font-size: 18px;
+    color: #c7cdd6;
+    font-weight: 300;
+  }
+
+  .history-entry-res {
+    font-size: 20px;
+    color: var(--cursor);
+    font-weight: 400;
+    margin-top: 2px;
+  }
+
+  .history-footer {
+    display: flex;
+    justify-content: flex-start;
+    padding-top: 4px;
+  }
+
+  .clear-history-pill {
+    border: none;
+    background: #1b1d21;
+    color: var(--text);
+    font-size: 14px;
+    padding: 9px 18px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  .clear-history-pill:active {
+    background: #282b31;
+  }
+
+  /* Scientific panel */
   .sci-panel {
-    display: none;
-    grid-template-columns: repeat(5, 1fr);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
     gap: 8px;
     padding: 0 18px 8px;
+    max-height: 0;
+    opacity: 0;
+    overflow: hidden;
+    transition: max-height 0.25s ease, opacity 0.2s ease, padding 0.25s ease;
   }
 
   .sci-panel.open {
-    display: grid;
+    max-height: 180px;
+    opacity: 1;
+    padding: 4px 18px 10px;
   }
 
   .sci-btn {
-    height: 38px;
+    height: 36px;
     border: none;
-    border-radius: 14px;
-    background: #101113;
+    border-radius: 12px;
+    background: #101114;
     color: #d1d5db;
-    font-size: 13px;
-    font-weight: 500;
+    font-size: 14px;
+    font-weight: 400;
     cursor: pointer;
   }
 
   .sci-btn:active {
-    background: #202226;
+    background: #202227;
   }
 
   /* 4x5 Keypad */
@@ -184,6 +288,8 @@
     grid-template-columns: repeat(4, 1fr);
     gap: 12px;
     padding: 8px 18px 26px;
+    z-index: 6;
+    background: var(--bg);
   }
 
   .key {
@@ -250,130 +356,258 @@
     background: var(--accent-active);
   }
 
-  /* Drawers */
-  .drawer {
+  /* Unit converter full view */
+  .converter-screen {
     position: absolute;
     inset: 0;
-    background: #050506;
-    z-index: 20;
-    display: none;
-    flex-direction: column;
-    padding: 18px 20px 24px;
-  }
-
-  .drawer.open {
+    background: var(--bg);
+    z-index: 15;
     display: flex;
+    flex-direction: column;
+    transform: translateX(100%);
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .drawer-header {
+  .converter-screen.open {
+    transform: translateX(0);
+  }
+
+  .conv-header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding-bottom: 14px;
-    border-bottom: 1px solid #18191c;
+    gap: 16px;
+    padding: 16px 18px 10px;
   }
 
-  .drawer-title {
-    font-size: 18px;
-    font-weight: 500;
-  }
-
-  .drawer-actions {
-    display: flex;
-    gap: 10px;
-  }
-
-  .text-btn {
+  .back-btn {
     border: none;
     background: transparent;
-    color: var(--cursor);
-    font-size: 14px;
-    font-weight: 500;
+    color: var(--text);
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
     cursor: pointer;
-    padding: 6px 8px;
+    font-size: 22px;
   }
 
-  .text-btn.danger {
+  .back-btn:active {
+    background: #141517;
+  }
+
+  .conv-title {
+    font-size: 20px;
+    font-weight: 400;
+  }
+
+  .cat-tabs {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    overflow-x: auto;
+    padding: 8px 20px 12px;
+    border-bottom: 1px solid var(--line);
+    scrollbar-width: none;
+  }
+
+  .cat-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .cat-tab {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 16px;
+    font-weight: 400;
+    white-space: nowrap;
+    cursor: pointer;
+    padding: 4px 2px;
+    position: relative;
+  }
+
+  .cat-tab.active {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .cat-tab.active::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -10px;
+    height: 2px;
+    background: var(--text);
+    border-radius: 2px;
+  }
+
+  .conv-body {
+    flex: 1;
+    padding: 20px 22px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 24px;
+  }
+
+  .unit-block {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .unit-picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text);
+    font-size: 17px;
+    background: transparent;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    align-self: flex-start;
+  }
+
+  .unit-select {
+    background: transparent;
+    color: var(--text);
+    border: none;
+    font-size: 17px;
+    outline: none;
+    cursor: pointer;
+    padding-right: 4px;
+  }
+
+  .unit-select option {
+    background: #141517;
+    color: var(--text);
+  }
+
+  .unit-value-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .unit-num {
+    flex: 1;
+    text-align: right;
+    font-size: 36px;
+    font-weight: 300;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .unit-num.active-field {
+    color: var(--text);
+  }
+
+  .unit-sym {
+    font-size: 16px;
+    color: var(--muted);
+    min-width: 34px;
+    text-align: right;
+  }
+
+  .conv-keypad {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    padding: 10px 18px 26px;
+  }
+
+  .conv-key {
+    height: 62px;
+    border: none;
+    border-radius: 999px;
+    background: var(--btn-bg);
+    color: var(--text);
+    font-size: 26px;
+    font-weight: 300;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+
+  .conv-key:active {
+    background: var(--btn-active);
+  }
+
+  .conv-key.clear {
     color: var(--danger);
   }
 
-  .history-list {
-    flex: 1;
-    overflow-y: auto;
-    padding: 12px 0;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .history-empty {
-    margin: auto;
-    color: var(--muted);
-    font-size: 15px;
-  }
-
-  .history-item {
-    padding: 12px 14px;
-    border-radius: 16px;
-    background: #121316;
-    text-align: right;
-    cursor: pointer;
-  }
-
-  .history-expr {
-    font-size: 14px;
-    color: var(--muted);
-    margin-bottom: 4px;
-  }
-
-  .history-res {
+  .conv-key.arrow {
+    background: #e38646;
+    color: #ffffff;
     font-size: 22px;
-    color: var(--text);
   }
 
-  .history-res.goida {
-    color: var(--cursor);
-    font-weight: 600;
+  .conv-key.arrow:active {
+    background: #c97135;
   }
 
-  .converter-box {
+  /* Toast */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    transform: translateX(-50%) translateY(16px);
+    background: #2b2d31;
+    color: #f3f4f6;
+    padding: 10px 18px;
+    border-radius: 999px;
+    font-size: 14px;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 40;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    white-space: nowrap;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* 2-second image easter egg overlay */
+  .meme-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.94);
     display: flex;
-    flex-direction: column;
-    gap: 14px;
-    margin-top: 16px;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 60;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease;
   }
 
-  .conv-card {
-    background: #121316;
-    border-radius: 16px;
-    padding: 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+  .meme-overlay.show {
+    opacity: 1;
+    pointer-events: auto;
   }
 
-  select.conv-select,
-  input.conv-input {
-    background: #1c1e24;
-    color: var(--text);
-    border: 1px solid #2b2e37;
-    border-radius: 12px;
-    padding: 10px 12px;
-    font-size: 15px;
-    outline: none;
-  }
-
-  input.conv-input {
-    width: 100%;
-    font-size: 20px;
-    text-align: right;
+  .meme-overlay img {
+    max-width: 100%;
+    max-height: 85dvh;
+    border-radius: 18px;
+    object-fit: contain;
   }
 </style>
 </head>
 <body>
 <div class="app">
   <div class="topbar">
-    <button class="top-btn" id="openHistoryBtn" title="История">
+    <button class="top-btn" id="toggleHistoryBtn" title="История">
       <svg viewBox="0 0 24 24">
         <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
         <path d="M3 3v5h5" />
@@ -381,7 +615,7 @@
       </svg>
     </button>
     <div class="top-right">
-      <button class="top-btn" id="openConverterBtn" title="Конвертер единиц">
+      <button class="top-btn" id="openConverterBtn" title="Unit converter">
         <svg viewBox="0 0 24 24">
           <path d="M3 17l14-14 4 4-14 14H3v-4z" />
           <path d="M11 7l2 2" />
@@ -389,7 +623,7 @@
           <path d="M5 13l2 2" />
         </svg>
       </button>
-      <button class="top-btn" id="toggleSciBtn" title="Научный режим">
+      <button class="top-btn" id="toggleSciBtn" title="Scientific">
         <svg viewBox="0 0 24 24">
           <rect x="4" y="4" width="16" height="16" rx="2" />
           <path d="M8 10h8" />
@@ -405,6 +639,14 @@
       <span class="caret"></span>
     </div>
     <div class="preview-line" id="previewDisplay"></div>
+
+    <!-- Sliding history overlay -->
+    <div class="history-panel" id="historyPanel">
+      <div class="history-scroll" id="historyScroll"></div>
+      <div class="history-footer">
+        <button class="clear-history-pill" id="clearHistoryBtn">Clear history</button>
+      </div>
+    </div>
   </div>
 
   <div class="sci-panel" id="sciPanel">
@@ -413,11 +655,14 @@
     <button class="sci-btn" data-insert="tan(">tan</button>
     <button class="sci-btn" data-insert="√(">√</button>
     <button class="sci-btn" data-insert="^">xʸ</button>
+    <button class="sci-btn" data-insert="π">π</button>
+    <button class="sci-btn" data-insert="e">e</button>
+    <button class="sci-btn" data-insert="ln(">ln</button>
   </div>
 
   <div class="keypad">
     <button class="key clear" data-action="clear">C</button>
-    <button class="key backspace" id="backspaceBtn" title="Удалить">
+    <button class="key backspace" id="backspaceBtn" title="Delete">
       <svg viewBox="0 0 24 24">
         <path d="M21 6H8l-6 6 6 6h13a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2z" />
         <path d="M17 9l-5 6" />
@@ -448,86 +693,161 @@
     <button class="key equals" data-action="equals">=</button>
   </div>
 
-  <div class="drawer" id="historyDrawer">
-    <div class="drawer-header">
-      <div class="drawer-title">История</div>
-      <div class="drawer-actions">
-        <button class="text-btn danger" id="clearHistoryBtn">Очистить</button>
-        <button class="text-btn" id="closeHistoryBtn">Закрыть</button>
-      </div>
+  <!-- Unit Converter Screen -->
+  <div class="converter-screen" id="converterScreen">
+    <div class="conv-header">
+      <button class="back-btn" id="closeConverterBtn" aria-label="Back">←</button>
+      <div class="conv-title">Unit converter</div>
     </div>
-    <div class="history-list" id="historyList"></div>
-  </div>
 
-  <div class="drawer" id="converterDrawer">
-    <div class="drawer-header">
-      <div class="drawer-title">Конвертер длины</div>
-      <button class="text-btn" id="closeConverterBtn">Закрыть</button>
+    <div class="cat-tabs" id="catTabs">
+      <button class="cat-tab" data-cat="area">Area</button>
+      <button class="cat-tab active" data-cat="length">Length</button>
+      <button class="cat-tab" data-cat="temp">Temperature</button>
+      <button class="cat-tab" data-cat="volume">Volume</button>
+      <button class="cat-tab" data-cat="mass">Mass</button>
+      <button class="cat-tab" data-cat="data">Data</button>
+      <button class="cat-tab" data-cat="speed">Speed</button>
+      <button class="cat-tab" data-cat="time">Time</button>
     </div>
-    <div class="converter-box">
-      <div class="conv-card">
-        <select class="conv-select" id="fromUnit">
-          <option value="m">Метры (м)</option>
-          <option value="cm">Сантиметры (см)</option>
-          <option value="km">Километры (км)</option>
-          <option value="mm">Миллиметры (мм)</option>
-        </select>
-        <input class="conv-input" id="fromValue" type="number" step="any" value="1" />
+
+    <div class="conv-body">
+      <div class="unit-block" id="topUnitBlock">
+        <select class="unit-select" id="topUnitSelect"></select>
+        <div class="unit-value-row">
+          <div class="unit-num active-field" id="topValDisplay">1</div>
+          <div class="unit-sym" id="topUnitSym">m</div>
+        </div>
       </div>
-      <div class="conv-card">
-        <select class="conv-select" id="toUnit">
-          <option value="cm" selected>Сантиметры (см)</option>
-          <option value="m">Метры (м)</option>
-          <option value="km">Километры (км)</option>
-          <option value="mm">Миллиметры (мм)</option>
-        </select>
-        <input class="conv-input" id="toValue" type="text" readonly value="100" />
+
+      <div class="unit-block" id="botUnitBlock">
+        <select class="unit-select" id="botUnitSelect"></select>
+        <div class="unit-value-row">
+          <div class="unit-num" id="botValDisplay">100</div>
+          <div class="unit-sym" id="botUnitSym">cm</div>
+        </div>
       </div>
+    </div>
+
+    <div class="conv-keypad">
+      <button class="conv-key" data-ckey="7">7</button>
+      <button class="conv-key" data-ckey="8">8</button>
+      <button class="conv-key" data-ckey="9">9</button>
+      <button class="conv-key clear" data-ckey="C">C</button>
+
+      <button class="conv-key" data-ckey="4">4</button>
+      <button class="conv-key" data-ckey="5">5</button>
+      <button class="conv-key" data-ckey="6">6</button>
+      <button class="conv-key clear" data-ckey="BS">⌫</button>
+
+      <button class="conv-key" data-ckey="1">1</button>
+      <button class="conv-key" data-ckey="2">2</button>
+      <button class="conv-key" data-ckey="3">3</button>
+      <button class="conv-key arrow" data-ckey="UP">↑</button>
+
+      <button class="conv-key" data-ckey="SIGN">+/−</button>
+      <button class="conv-key" data-ckey="0">0</button>
+      <button class="conv-key" data-ckey=".">.</button>
+      <button class="conv-key arrow" data-ckey="DN">↓</button>
     </div>
   </div>
 </div>
 
+<div class="toast" id="toast">Invalid format used.</div>
+
+<div class="meme-overlay" id="memeOverlay">
+  <img id="memeImg" src="./meme.jpg" alt="Easter egg" />
+</div>
+
 <script>
 (() => {
-  const SECRET_SEQUENCE = ["67", "42", "52", "1488", "228"];
+  const GOIDA_SEQ = ["67", "42", "52", "1488", "228"];
+  const IMAGE_TRIGGER_SEQ = ["67", "67"]; // Пример-триггер для показа картинки на 2 сек
 
   let expr = "";
   let justEvaluated = false;
   let history = [];
+  let imageShownForCurrentExpr = false;
+  let toastTimer = null;
+  let memeTimer = null;
 
   const exprDisplay = document.getElementById("exprDisplay");
   const exprRow = document.getElementById("exprRow");
   const previewDisplay = document.getElementById("previewDisplay");
   const sciPanel = document.getElementById("sciPanel");
-  const historyDrawer = document.getElementById("historyDrawer");
-  const historyList = document.getElementById("historyList");
-  const converterDrawer = document.getElementById("converterDrawer");
+  const toggleSciBtn = document.getElementById("toggleSciBtn");
+  const historyPanel = document.getElementById("historyPanel");
+  const historyScroll = document.getElementById("historyScroll");
+  const toggleHistoryBtn = document.getElementById("toggleHistoryBtn");
+  const converterScreen = document.getElementById("converterScreen");
+  const toastEl = document.getElementById("toast");
+  const memeOverlay = document.getElementById("memeOverlay");
 
-  function isSecretTrigger(raw) {
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastEl.classList.remove("show");
+    }, 1800);
+  }
+
+  function showMemeFor2Sec() {
+    memeOverlay.classList.add("show");
+    clearTimeout(memeTimer);
+    memeTimer = setTimeout(() => {
+      memeOverlay.classList.remove("show");
+    }, 2000);
+  }
+
+  function extractNumbers(raw) {
+    return (raw.replace(/\s+/g, "").match(/\d+(?:\.\d+)?/g) || []);
+  }
+
+  function isGoidaTrigger(raw) {
     const compact = raw.replace(/\s+/g, "").replace(/,/g, ".");
-    if (compact === SECRET_SEQUENCE.join("*") || compact === SECRET_SEQUENCE.join("×")) {
+    if (compact === GOIDA_SEQ.join("*") || compact === GOIDA_SEQ.join("×")) {
       return true;
     }
-    const tokens = compact.match(/\d+(?:\.\d+)?/g) || [];
-    return (
-      tokens.length === SECRET_SEQUENCE.length &&
-      SECRET_SEQUENCE.every((v, i) => tokens[i] === v)
-    );
+    const nums = extractNumbers(raw);
+    return nums.length === GOIDA_SEQ.length && GOIDA_SEQ.every((v, i) => nums[i] === v);
+  }
+
+  function isImageTrigger(raw) {
+    const compact = raw.replace(/\s+/g, "");
+    if (compact === "67+67" || compact === "67×67" || compact === "67*67") {
+      return true;
+    }
+    const nums = extractNumbers(raw);
+    return nums.length === IMAGE_TRIGGER_SEQ.length && IMAGE_TRIGGER_SEQ.every((v, i) => nums[i] === v);
+  }
+
+  function formatDisplay(raw) {
+    if (!raw) return "0";
+    if (raw === "Гойда") return "Гойда";
+    return raw.replace(/\d+(?:\.\d+)?/g, (num) => {
+      const [intPart, decPart] = num.split(".");
+      const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      return decPart !== undefined ? `${grouped}.${decPart}` : grouped;
+    });
   }
 
   function evaluateExpression(raw) {
     if (!raw.trim()) return { ok: false, value: "" };
-    if (isSecretTrigger(raw)) {
+    if (isGoidaTrigger(raw)) {
       return { ok: true, value: "Гойда", isGoida: true };
     }
 
     let jsExpr = raw
-      .replace(/,/g, ".")
+      .replace(/,/g, "")
       .replace(/×/g, "*")
       .replace(/÷/g, "/")
       .replace(/−/g, "-")
       .replace(/\^/g, "**")
+      .replace(/π/g, `(${Math.PI})`)
+      .replace(/\be\b/g, `(${Math.E})`)
       .replace(/√\(/g, "Math.sqrt(")
+      .replace(/ln\(/g, "Math.log(")
       .replace(/sin\(/g, "Math.sin((Math.PI/180)*")
       .replace(/cos\(/g, "Math.cos((Math.PI/180)*")
       .replace(/tan\(/g, "Math.tan((Math.PI/180)*")
@@ -554,21 +874,28 @@
   function render() {
     if (!expr) {
       exprDisplay.textContent = "0";
+      exprDisplay.classList.remove("goida-text");
       previewDisplay.textContent = "";
-      previewDisplay.classList.remove("goida", "error");
+      previewDisplay.classList.remove("goida");
+      imageShownForCurrentExpr = false;
       return;
     }
 
-    exprDisplay.textContent = expr;
+    exprDisplay.textContent = formatDisplay(expr);
+    exprDisplay.classList.toggle("goida-text", expr === "Гойда");
 
-    if (isSecretTrigger(expr)) {
+    if (!imageShownForCurrentExpr && isImageTrigger(expr)) {
+      imageShownForCurrentExpr = true;
+      showMemeFor2Sec();
+    }
+
+    if (isGoidaTrigger(expr)) {
       previewDisplay.textContent = "Гойда";
       previewDisplay.classList.add("goida");
-      previewDisplay.classList.remove("error");
     } else {
-      previewDisplay.classList.remove("goida", "error");
+      previewDisplay.classList.remove("goida");
       const res = evaluateExpression(expr);
-      previewDisplay.textContent = res.ok ? res.value : "";
+      previewDisplay.textContent = res.ok ? formatDisplay(res.value) : "";
     }
 
     requestAnimationFrame(() => {
@@ -579,7 +906,12 @@
   function insertValue(val) {
     const isOperator = ["+", "-", "×", "÷", "%", "^"].includes(val);
     if (justEvaluated) {
-      expr = isOperator ? (expr === "Гойда" ? "" : expr) + val : val;
+      if (isOperator) {
+        expr = (expr === "Гойда" ? "" : expr) + val;
+      } else {
+        expr = val;
+        imageShownForCurrentExpr = false;
+      }
       justEvaluated = false;
       render();
       return;
@@ -609,79 +941,68 @@
 
   function handleEquals() {
     if (!expr) return;
-    if (isSecretTrigger(expr)) {
-      history.unshift({ expr, result: "Гойда", isGoida: true });
+    if (isImageTrigger(expr)) {
+      showMemeFor2Sec();
+    }
+
+    if (isGoidaTrigger(expr)) {
+      history.push({ expr: formatDisplay(expr), result: "Гойда", isGoida: true });
       expr = "Гойда";
       previewDisplay.textContent = "";
       justEvaluated = true;
+      renderHistory();
       render();
       return;
     }
 
     const res = evaluateExpression(expr);
     if (!res.ok) {
-      previewDisplay.textContent = "Неверное выражение";
-      previewDisplay.classList.add("error");
+      showToast("Invalid format used.");
       return;
     }
 
-    history.unshift({ expr, result: res.value, isGoida: false });
+    const formattedRes = formatDisplay(res.value);
+    history.push({ expr: formatDisplay(expr), result: formattedRes, isGoida: false });
     expr = res.value;
     previewDisplay.textContent = "";
     justEvaluated = true;
+    renderHistory();
     render();
   }
 
   function renderHistory() {
-    historyList.innerHTML = "";
+    historyScroll.innerHTML = "";
     if (!history.length) {
       const empty = document.createElement("div");
       empty.className = "history-empty";
-      empty.textContent = "История пуста";
-      historyList.appendChild(empty);
+      empty.textContent = "No history";
+      historyScroll.appendChild(empty);
       return;
     }
+
     history.forEach((item) => {
-      const div = document.createElement("div");
-      div.className = "history-item";
+      const entry = document.createElement("div");
+      entry.className = "history-entry";
       const eEl = document.createElement("div");
-      eEl.className = "history-expr";
+      eEl.className = "history-entry-expr";
       eEl.textContent = item.expr;
       const rEl = document.createElement("div");
-      rEl.className = "history-res" + (item.isGoida ? " goida" : "");
-      rEl.textContent = item.result;
-      div.appendChild(eEl);
-      div.appendChild(rEl);
-      div.addEventListener("click", () => {
-        expr = item.result;
+      rEl.className = "history-entry-res";
+      rEl.textContent = `= ${item.result}`;
+      entry.appendChild(eEl);
+      entry.appendChild(rEl);
+      entry.addEventListener("click", () => {
+        expr = item.result.replace(/,/g, "");
         justEvaluated = true;
-        historyDrawer.classList.remove("open");
+        historyPanel.classList.remove("open");
+        toggleHistoryBtn.classList.remove("active");
         render();
       });
-      historyList.appendChild(div);
+      historyScroll.appendChild(entry);
     });
   }
 
-  const unitFactors = { mm: 0.001, cm: 0.01, m: 1, km: 1000 };
-  const fromUnit = document.getElementById("fromUnit");
-  const toUnit = document.getElementById("toUnit");
-  const fromValue = document.getElementById("fromValue");
-  const toValue = document.getElementById("toValue");
-
-  function updateConverter() {
-    const v = parseFloat(fromValue.value);
-    if (Number.isNaN(v)) {
-      toValue.value = "";
-      return;
-    }
-    const converted = (v * unitFactors[fromUnit.value]) / unitFactors[toUnit.value];
-    toValue.value = String(Math.round((converted + Number.EPSILON) * 1e8) / 1e8);
-  }
-
-  fromUnit.addEventListener("change", updateConverter);
-  toUnit.addEventListener("change", updateConverter);
-  fromValue.addEventListener("input", updateConverter);
-
+  // Keypad bindings
   document.querySelectorAll("[data-insert]").forEach((btn) => {
     btn.addEventListener("click", () => insertValue(btn.getAttribute("data-insert")));
   });
@@ -702,17 +1023,15 @@
     render();
   });
 
-  document.getElementById("toggleSciBtn").addEventListener("click", () => {
-    sciPanel.classList.toggle("open");
+  toggleSciBtn.addEventListener("click", () => {
+    const open = sciPanel.classList.toggle("open");
+    toggleSciBtn.classList.toggle("active", open);
   });
 
-  document.getElementById("openHistoryBtn").addEventListener("click", () => {
+  toggleHistoryBtn.addEventListener("click", () => {
     renderHistory();
-    historyDrawer.classList.add("open");
-  });
-
-  document.getElementById("closeHistoryBtn").addEventListener("click", () => {
-    historyDrawer.classList.remove("open");
+    const open = historyPanel.classList.toggle("open");
+    toggleHistoryBtn.classList.toggle("active", open);
   });
 
   document.getElementById("clearHistoryBtn").addEventListener("click", () => {
@@ -720,13 +1039,211 @@
     renderHistory();
   });
 
+  // Unit converter logic
+  const CATEGORIES = {
+    area: {
+      units: [
+        { id: "m2", name: "Square meters", sym: "m²", factor: 1 },
+        { id: "ac", name: "Acres", sym: "ac", factor: 4046.8564224 },
+        { id: "ha", name: "Hectares", sym: "ha", factor: 10000 }
+      ]
+    },
+    length: {
+      units: [
+        { id: "m", name: "Meters", sym: "m", factor: 1 },
+        { id: "cm", name: "Centimeters", sym: "cm", factor: 0.01 },
+        { id: "km", name: "Kilometers", sym: "km", factor: 1000 },
+        { id: "mm", name: "Millimeters", sym: "mm", factor: 0.001 }
+      ]
+    },
+    temp: {
+      isTemp: true,
+      units: [
+        { id: "c", name: "Celsius", sym: "°C" },
+        { id: "f", name: "Fahrenheit", sym: "°F" },
+        { id: "k", name: "Kelvin", sym: "K" }
+      ]
+    },
+    volume: {
+      units: [
+        { id: "l", name: "Liters", sym: "L", factor: 1 },
+        { id: "ml", name: "Milliliters", sym: "mL", factor: 0.001 },
+        { id: "m3", name: "Cubic meters", sym: "m³", factor: 1000 }
+      ]
+    },
+    mass: {
+      units: [
+        { id: "kg", name: "Kilograms", sym: "kg", factor: 1 },
+        { id: "g", name: "Grams", sym: "g", factor: 0.001 },
+        { id: "t", name: "Tonnes", sym: "t", factor: 1000 }
+      ]
+    },
+    data: {
+      units: [
+        { id: "mb", name: "Megabytes", sym: "MB", factor: 1 },
+        { id: "gb", name: "Gigabytes", sym: "GB", factor: 1024 },
+        { id: "kb", name: "Kilobytes", sym: "KB", factor: 1 / 1024 }
+      ]
+    },
+    speed: {
+      units: [
+        { id: "mps", name: "Meters per second", sym: "m/s", factor: 1 },
+        { id: "ips", name: "Inches per second", sym: "in/s", factor: 0.0254 },
+        { id: "kmh", name: "Kilometers per hour", sym: "km/h", factor: 1 / 3.6 }
+      ]
+    },
+    time: {
+      units: [
+        { id: "s", name: "Seconds", sym: "s", factor: 1 },
+        { id: "min", name: "Minutes", sym: "min", factor: 60 },
+        { id: "h", name: "Hours", sym: "h", factor: 3600 }
+      ]
+    }
+  };
+
+  let activeCat = "length";
+  let activeField = "top";
+  let topInput = "1";
+  let botInput = "100";
+
+  const topUnitSelect = document.getElementById("topUnitSelect");
+  const botUnitSelect = document.getElementById("botUnitSelect");
+  const topValDisplay = document.getElementById("topValDisplay");
+  const botValDisplay = document.getElementById("botValDisplay");
+  const topUnitSym = document.getElementById("topUnitSym");
+  const botUnitSym = document.getElementById("botUnitSym");
+
+  function convertTemp(val, from, to) {
+    if (Number.isNaN(val)) return "";
+    let c = val;
+    if (from === "f") c = ((val - 32) * 5) / 9;
+    if (from === "k") c = val - 273.15;
+    if (to === "c") return c;
+    if (to === "f") return (c * 9) / 5 + 32;
+    if (to === "k") return c + 273.15;
+    return c;
+  }
+
+  function recalcConverter() {
+    const cat = CATEGORIES[activeCat];
+    const uTop = cat.units[topUnitSelect.selectedIndex] || cat.units[0];
+    const uBot = cat.units[botUnitSelect.selectedIndex] || cat.units[1] || cat.units[0];
+    topUnitSym.textContent = uTop.sym;
+    botUnitSym.textContent = uBot.sym;
+
+    if (activeField === "top") {
+      const n = parseFloat(topInput);
+      if (Number.isNaN(n)) {
+        botValDisplay.textContent = "";
+      } else if (cat.isTemp) {
+        const out = convertTemp(n, uTop.id, uBot.id);
+        botValDisplay.textContent = String(Math.round((out + Number.EPSILON) * 1e6) / 1e6);
+      } else {
+        const out = (n * uTop.factor) / uBot.factor;
+        botValDisplay.textContent = String(Math.round((out + Number.EPSILON) * 1e8) / 1e8);
+      }
+      topValDisplay.textContent = topInput || "0";
+    } else {
+      const n = parseFloat(botInput);
+      if (Number.isNaN(n)) {
+        topValDisplay.textContent = "";
+      } else if (cat.isTemp) {
+        const out = convertTemp(n, uBot.id, uTop.id);
+        topValDisplay.textContent = String(Math.round((out + Number.EPSILON) * 1e6) / 1e6);
+      } else {
+        const out = (n * uBot.factor) / uTop.factor;
+        topValDisplay.textContent = String(Math.round((out + Number.EPSILON) * 1e8) / 1e8);
+      }
+      botValDisplay.textContent = botInput || "0";
+    }
+
+    topValDisplay.classList.toggle("active-field", activeField === "top");
+    botValDisplay.classList.toggle("active-field", activeField === "bot");
+  }
+
+  function populateUnits(catKey) {
+    activeCat = catKey;
+    const units = CATEGORIES[catKey].units;
+    topUnitSelect.innerHTML = "";
+    botUnitSelect.innerHTML = "";
+    units.forEach((u, idx) => {
+      const o1 = document.createElement("option");
+      o1.value = u.id;
+      o1.textContent = u.name;
+      if (idx === 0) o1.selected = true;
+      topUnitSelect.appendChild(o1);
+
+      const o2 = document.createElement("option");
+      o2.value = u.id;
+      o2.textContent = u.name;
+      if (idx === 1 || (units.length === 1 && idx === 0)) o2.selected = true;
+      botUnitSelect.appendChild(o2);
+    });
+    topInput = "1";
+    botInput = "";
+    activeField = "top";
+    recalcConverter();
+  }
+
+  document.querySelectorAll(".cat-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      document.querySelectorAll(".cat-tab").forEach((t) => t.classList.remove("active"));
+      tab.classList.add("active");
+      populateUnits(tab.getAttribute("data-cat"));
+    });
+  });
+
+  topUnitSelect.addEventListener("change", recalcConverter);
+  botUnitSelect.addEventListener("change", recalcConverter);
+  document.getElementById("topUnitBlock").addEventListener("click", () => {
+    activeField = "top";
+    recalcConverter();
+  });
+  document.getElementById("botUnitBlock").addEventListener("click", () => {
+    activeField = "bot";
+    recalcConverter();
+  });
+
+  document.querySelectorAll(".conv-key").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const k = btn.getAttribute("data-ckey");
+      if (k === "UP") {
+        activeField = "top";
+        recalcConverter();
+        return;
+      }
+      if (k === "DN") {
+        activeField = "bot";
+        recalcConverter();
+        return;
+      }
+
+      let cur = activeField === "top" ? topInput : botInput;
+      if (k === "C") {
+        cur = "0";
+      } else if (k === "BS") {
+        cur = cur.length > 1 ? cur.slice(0, -1) : "0";
+      } else if (k === "SIGN") {
+        cur = cur.startsWith("-") ? cur.slice(1) : (cur === "0" ? "0" : "-" + cur);
+      } else if (k === ".") {
+        if (!cur.includes(".")) cur = (cur || "0") + ".";
+      } else {
+        cur = cur === "0" ? k : cur + k;
+      }
+
+      if (activeField === "top") topInput = cur;
+      else botInput = cur;
+      recalcConverter();
+    });
+  });
+
   document.getElementById("openConverterBtn").addEventListener("click", () => {
-    updateConverter();
-    converterDrawer.classList.add("open");
+    populateUnits(activeCat);
+    converterScreen.classList.add("open");
   });
 
   document.getElementById("closeConverterBtn").addEventListener("click", () => {
-    converterDrawer.classList.remove("open");
+    converterScreen.classList.remove("open");
   });
 
   render();
